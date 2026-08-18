@@ -1,0 +1,831 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Dashboard projektów</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@latest/tabler-icons.min.css">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:#f5f4f0;color:#1a1a18;padding:1rem;max-width:760px;margin:0 auto}
+.header{display:flex;align-items:center;justify-content:space-between;margin-bottom:1rem;flex-wrap:wrap;gap:6px}
+.header-title{font-size:12px;font-weight:500;color:#999;text-transform:uppercase;letter-spacing:.05em}
+.header-actions{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.hbtn{border:.5px solid #ddd;background:#fff;border-radius:6px;padding:5px 10px;font-size:12px;color:#666;cursor:pointer;white-space:nowrap}
+.hbtn:hover{background:#f0f0eb;color:#333}
+.hbtn.active{background:#1a1a18;color:#fff;border-color:#1a1a18}
+.sync-status{font-size:11px;color:#aaa;white-space:nowrap;display:flex;align-items:center;gap:4px}
+.sync-status.ok{color:#3b6d11}
+.sync-status.err{color:#a04010}
+.sync-status.busy{color:#185fa5}
+
+/* sections */
+.tree-section{margin-bottom:.85rem;border:.5px solid #e0dfd8;border-radius:12px;background:#fff;overflow:hidden}
+.section-header{display:flex;align-items:center;gap:10px;padding:.75rem 1rem;cursor:pointer;user-select:none;background:#f5f4f0}
+.section-header:hover{background:#eeeee8}
+.section-title{font-size:14px;font-weight:500;color:#1a1a18;flex:1}
+.section-sub{font-size:11px;color:#aaa;white-space:nowrap}
+.progress-bar{height:3px;background:#e8e8e0;border-radius:2px;margin-top:3px;width:56px;flex-shrink:0}
+.progress-fill{height:100%;border-radius:2px;transition:width .3s}
+.sec-edit-btn{opacity:.45;flex-shrink:0}
+.sec-edit-btn:hover{opacity:1}
+.chevron{font-size:13px;color:#bbb;transition:transform .2s;flex-shrink:0}
+.chevron.open{transform:rotate(180deg)}
+.tree-body{padding:.35rem .6rem .6rem}
+
+/* depth visual bands */
+.depth-0{border-left:3px solid transparent}
+.depth-1{border-left:3px solid #e8e4f0;margin-left:18px;padding-left:6px}
+.depth-2{border-left:3px solid #ddeef5;margin-left:18px;padding-left:6px}
+.depth-3{border-left:3px solid #e8f3e4;margin-left:18px;padding-left:6px}
+
+/* node */
+.node-row{display:flex;align-items:flex-start;gap:5px;padding:4px 4px;border-radius:6px;position:relative;transition:background .1s}
+.node-row:hover{background:#f7f6f2}
+.node-row.moving{background:#fff8e6;outline:2px solid #EF9F27;outline-offset:-1px;border-radius:6px}
+.expand-btn{width:15px;height:15px;border:.5px solid #ccc;border-radius:3px;display:flex;align-items:center;justify-content:center;cursor:pointer;flex-shrink:0;margin-top:3px;background:#fff;font-size:9px;color:#888}
+.expand-btn:hover{background:#f0f0eb}
+.spacer-exp{width:15px;height:15px;flex-shrink:0}
+.status-pill{display:flex;align-items:center;gap:3px;border-radius:20px;padding:2px 7px 2px 5px;cursor:pointer;flex-shrink:0;margin-top:2px;border:.5px solid transparent;font-size:10px;font-weight:500;white-space:nowrap;transition:opacity .15s}
+.status-pill:hover{opacity:.75}
+.sp-draft{background:#f0f0eb;color:#888;border-color:#ddd}
+.sp-todo{background:#f0f0eb;color:#555;border-color:#ccc}
+.sp-active{background:#e6f1fb;color:#185fa5;border-color:#b5d4f4}
+.sp-priority{background:#fff0e8;color:#a04010;border-color:#f5c4a0}
+.sp-trigger{background:#fef3d6;color:#a07010;border-color:#f5dfa0}
+.sp-done{background:#eaf3de;color:#3b6d11;border-color:#c0dd97}
+.node-text{flex:1;font-size:13px;color:#1a1a18;line-height:1.5;padding-top:2px;word-break:break-word;cursor:text}
+.node-text.done{text-decoration:line-through;color:#bbb}
+.node-text.draft{color:#888;font-style:italic}
+.node-edit-input{flex:1;font-size:13px;font-family:inherit;color:#1a1a18;border:.5px solid #888;border-radius:5px;padding:1px 5px;outline:none;background:#fff;line-height:1.5;min-width:0}
+.node-badge{font-size:10px;padding:2px 6px;border-radius:10px;flex-shrink:0;margin-top:3px;font-weight:500}
+.b-outcome{background:#e6f1fb;color:#185fa5}
+.node-actions{display:flex;gap:2px;margin-top:2px;flex-shrink:0;opacity:0;transition:opacity .15s}
+.node-row:hover .node-actions{opacity:1}
+@media(hover:none){.node-actions{opacity:1}}
+.act-btn{width:22px;height:22px;border:none;background:none;cursor:pointer;color:#aaa;font-size:13px;border-radius:4px;display:flex;align-items:center;justify-content:center;padding:0;flex-shrink:0}
+.act-btn:hover{background:#eee;color:#333}
+.act-btn.move-active{color:#EF9F27;background:#fff8e6}
+
+/* move mode overlay */
+.move-banner{position:fixed;bottom:0;left:0;right:0;background:#1a1a18;color:#fff;padding:.6rem 1rem;font-size:13px;display:flex;align-items:center;gap:10px;z-index:100;box-shadow:0 -2px 12px rgba(0,0,0,.2)}
+.move-banner-text{flex:1}
+.move-banner-text strong{color:#EF9F27}
+.mbtn{border:.5px solid #555;background:transparent;color:#ddd;border-radius:6px;padding:5px 12px;font-size:12px;cursor:pointer}
+.mbtn:hover{background:#333}
+.mbtn.cancel{color:#aaa}
+
+/* drop targets */
+.drop-zone{height:0;overflow:visible;position:relative;z-index:10}
+.drop-line{display:flex;align-items:center;gap:4px;padding:2px 0;cursor:pointer;opacity:0.35;transition:opacity .15s}
+.drop-line:hover{opacity:1}
+.drop-line-spacer{flex:1}
+.drop-line-bar{height:1.5px;background:#EF9F27;border-radius:2px;width:50%;transition:height .1s}
+.drop-line:hover .drop-line-bar{height:2.5px}
+.drop-line-label{font-size:9px;color:#EF9F27;white-space:nowrap;padding:0 3px;opacity:0.8}
+.drop-line.visible{opacity:0.35}
+.drop-into{display:inline-flex;align-items:center;gap:3px;font-size:10px;color:#c87010;cursor:pointer;padding:1px 5px;border:.5px solid #f0d090;border-radius:4px;background:#fffaee;margin:1px 0 1px 0;opacity:0.7}
+.drop-into:hover{opacity:1;background:#fff0d0}
+
+/* add widget */
+.add-widget{display:flex;align-items:center;gap:5px;margin:4px 0 2px}
+.add-widget input{border:.5px solid #ccc;border-radius:6px;padding:6px 8px;font-size:13px;font-family:inherit;background:#fff;flex:1;min-width:0;outline:none;color:#1a1a18}
+.add-widget input:focus{border-color:#888}
+.add-widget .ok-btn{width:30px;height:30px;border:.5px solid #ccc;border-radius:6px;background:#1a1a18;color:#fff;cursor:pointer;font-size:13px;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.add-widget .cancel-btn{width:30px;height:30px;border:.5px solid #ddd;border-radius:6px;background:#fff;color:#888;cursor:pointer;font-size:13px;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.new-section-btn{display:flex;align-items:center;gap:6px;padding:7px 14px;border:.5px dashed #ccc;border-radius:10px;cursor:pointer;font-size:12px;color:#aaa;background:#fff;width:100%;justify-content:center;margin-bottom:.5rem}
+.new-section-btn:hover{color:#555;border-color:#999;background:#fafaf8}
+.new-section-form{background:#fff;border:.5px solid #e0dfd8;border-radius:12px;padding:.85rem 1rem;margin-bottom:.5rem}
+.new-section-form h4{font-size:13px;font-weight:500;color:#555;margin-bottom:.65rem}
+.nsf-row{display:flex;align-items:center;gap:8px;margin-bottom:.5rem;flex-wrap:wrap}
+.nsf-row label{font-size:11px;color:#888;min-width:50px}
+.nsf-inp{border:.5px solid #ccc;border-radius:6px;padding:5px 8px;font-size:13px;font-family:inherit;background:#fff;outline:none;color:#1a1a18;flex:1;min-width:0}
+.nsf-inp:focus{border-color:#888}
+.nsf-colors{display:flex;gap:6px;flex-wrap:wrap}
+.nsf-color{width:22px;height:22px;border-radius:50%;cursor:pointer;border:2px solid transparent;flex-shrink:0}
+.nsf-color.selected{border-color:#1a1a18}
+.nsf-icons{display:flex;gap:6px;flex-wrap:wrap}
+.nsf-icon{width:28px;height:28px;border-radius:6px;cursor:pointer;border:.5px solid #ddd;display:flex;align-items:center;justify-content:center;font-size:14px;color:#555;background:#f5f4f0}
+.nsf-icon.selected{border-color:#1a1a18;background:#1a1a18;color:#fff}
+.nsf-actions{display:flex;gap:8px;margin-top:.65rem}
+.add-trigger{display:flex;align-items:center;gap:4px;padding:3px 6px;border:.5px dashed #ccc;border-radius:5px;cursor:pointer;font-size:11px;color:#bbb;background:none;margin:4px 0 2px}
+.add-trigger:hover{color:#666;border-color:#999}
+
+/* legend */
+.legend{display:flex;flex-wrap:wrap;gap:8px;padding:.6rem .9rem;margin-top:.5rem;border:.5px solid #e0dfd8;border-radius:10px;background:#fff}
+.leg-item{display:flex;align-items:center;gap:4px;font-size:11px;color:#888}
+
+/* sync banner */
+.sync-intro{background:#fff;border:.5px solid #e0dfd8;border-radius:12px;padding:.85rem 1rem;margin-bottom:.85rem;font-size:13px;color:#555;line-height:1.5}
+.sync-intro strong{color:#1a1a18}
+.sync-intro button{margin-top:.5rem}
+</style>
+</head>
+<body>
+
+<div class="header">
+  <span class="header-title">Stan projektów</span>
+  <div class="header-actions">
+    <button class="hbtn" id="btn-focus" onclick="toggleFocus()">tylko aktywne</button>
+    <button class="hbtn" id="btn-arch" onclick="toggleArch()">zarchiwizowane</button>
+    <span class="sync-status" id="sync-status"></span>
+    <button class="hbtn" id="btn-auth" onclick="handleAuthClick()" style="visibility:hidden">połącz z Drive</button>
+    <button class="hbtn" id="btn-signout" onclick="handleSignoutClick()" style="visibility:hidden">rozłącz</button>
+  </div>
+</div>
+
+<div id="sync-intro-area"></div>
+
+<div id="app"></div>
+
+<div id="new-section-area" style="margin-bottom:.5rem"></div>
+
+<div class="legend">
+  <div class="leg-item"><span class="status-pill sp-draft" style="pointer-events:none;margin:0"><i class="ti ti-pencil" style="font-size:10px"></i>szkic</span>do zweryfikowania</div>
+  <div class="leg-item"><span class="status-pill sp-todo" style="pointer-events:none;margin:0"><i class="ti ti-circle" style="font-size:10px"></i>do zrobienia</span></div>
+  <div class="leg-item"><span class="status-pill sp-active" style="pointer-events:none;margin:0"><i class="ti ti-player-play" style="font-size:10px"></i>w toku</span></div>
+  <div class="leg-item"><span class="status-pill sp-priority" style="pointer-events:none;margin:0"><i class="ti ti-flame" style="font-size:10px"></i>priorytet</span></div>
+  <div class="leg-item"><span class="status-pill sp-trigger" style="pointer-events:none;margin:0"><i class="ti ti-clock" style="font-size:10px"></i>trigger</span></div>
+  <div class="leg-item"><span class="status-pill sp-done" style="pointer-events:none;margin:0"><i class="ti ti-check" style="font-size:10px"></i>zrobione</span></div>
+</div>
+
+<script>
+// ══════════════════════════════════════════════════════════════════════════
+//  KONFIGURACJA GOOGLE DRIVE
+// ══════════════════════════════════════════════════════════════════════════
+const CLIENT_ID = '638015451317-m5cule17ht01i5veoesv134n2vuv6g9s.apps.googleusercontent.com';
+const DISCOVERY_DOC = 'https://www.googleapis.com/discovery/v1/apis/drive/v3/rest';
+// drive.file = aplikacja widzi WYŁĄCZNIE pliki, które sama utworzyła. Zero dostępu do reszty Twojego Drive.
+const SCOPES = 'https://www.googleapis.com/auth/drive.file';
+const DRIVE_FILENAME = 'drzewo-projektow.json';
+
+let tokenClient, gapiInited=false, gisInited=false;
+let driveFileId=null;      // id pliku danych na Drive (znalezione lub utworzone)
+let signedIn=false;
+let saveTimer=null;        // debounce zapisu
+
+// ── constants ──────────────────────────────────────────────────────────────
+const STATUSES=["draft","todo","active","priority","trigger","done"];
+const SLABEL={draft:"szkic",todo:"do zrobienia",active:"w toku",priority:"priorytet",trigger:"trigger",done:"zrobione"};
+const SICON={draft:"ti-pencil",todo:"ti-circle",active:"ti-player-play",priority:"ti-flame",trigger:"ti-clock",done:"ti-check"};
+const SPILL={draft:"sp-draft",todo:"sp-todo",active:"sp-active",priority:"sp-priority",trigger:"sp-trigger",done:"sp-done"};
+
+// UWAGA: to tylko stan startowy dla kogoś NIEZALOGOWANEGO.
+// Realne dane są na Twoim Google Drive i nadpisują ten szkielet
+// zaraz po kliknięciu „połącz z Drive".
+const INIT_DATA={sections:[
+  {id:"start",icon:"ti-brand-google-drive",title:"Zacznij tutaj",sub:"połącz z Drive, aby wczytać swoje drzewo",color:"#378ADD",open:true,nodes:[
+    {id:"s1",text:"Kliknij „połącz z Drive” u góry, aby wczytać swoje projekty",status:"active"},
+    {id:"s2",text:"Po zalogowaniu ten placeholder zniknie, a pojawią się Twoje dane",status:"todo"},
+    {id:"s3",text:"Nowy blok dodasz przyciskiem „nowy blok” na dole",status:"todo"}
+  ]}
+]};
+
+
+// ── state ──────────────────────────────────────────────────────────────────
+let appData, ST={}, EX={}, OP={}, ARCH={};
+let focusMode=false, showArch=false;
+let movingId=null;
+
+function loadLocal(){
+  try{const s=localStorage.getItem("ptree_v4");appData=s?JSON.parse(s):JSON.parse(JSON.stringify(INIT_DATA));}
+  catch(e){appData=JSON.parse(JSON.stringify(INIT_DATA));}
+  try{ST=JSON.parse(localStorage.getItem("ptree4_st")||"{}");}catch(e){}
+  try{EX=JSON.parse(localStorage.getItem("ptree4_ex")||"{}");}catch(e){}
+  try{OP=JSON.parse(localStorage.getItem("ptree4_op")||"{}");}catch(e){}
+  try{ARCH=JSON.parse(localStorage.getItem("ptree4_arch")||"{}");}catch(e){}
+}
+function saveLocal(){
+  try{
+    localStorage.setItem("ptree_v4",JSON.stringify(appData));
+    localStorage.setItem("ptree4_st",JSON.stringify(ST));
+    localStorage.setItem("ptree4_ex",JSON.stringify(EX));
+    localStorage.setItem("ptree4_op",JSON.stringify(OP));
+    localStorage.setItem("ptree4_arch",JSON.stringify(ARCH));
+  }catch(e){}
+}
+// saveState = zapis lokalny (natychmiast) + zaplanowany zapis na Drive (debounce)
+function saveState(){
+  saveLocal();
+  scheduleDriveSave();
+}
+
+// ══════════════════════════════════════════════════════════════════════════
+//  SYNCHRONIZACJA Z GOOGLE DRIVE
+// ══════════════════════════════════════════════════════════════════════════
+function setSync(txt,cls){
+  const el=document.getElementById('sync-status');
+  el.textContent=txt;
+  el.className='sync-status'+(cls?' '+cls:'');
+}
+
+function gapiLoaded(){gapi.load('client',initializeGapiClient);}
+async function initializeGapiClient(){
+  await gapi.client.init({discoveryDocs:[DISCOVERY_DOC]});
+  gapiInited=true;
+  maybeReady();
+}
+function gisLoaded(){
+  tokenClient=google.accounts.oauth2.initTokenClient({
+    client_id:CLIENT_ID,
+    scope:SCOPES,
+    callback:''  // ustawiany w handleAuthClick
+  });
+  gisInited=true;
+  maybeReady();
+}
+function maybeReady(){
+  if(gapiInited&&gisInited){
+    document.getElementById('btn-auth').style.visibility='visible';
+    // spróbuj po cichu odświeżyć sesję jeśli był już zalogowany
+    const hadToken=localStorage.getItem('ptree_drive_seen');
+    if(hadToken){
+      setSync('łączę z Drive…','busy');
+      tokenClient.callback=onTokenResponse;
+      tokenClient.requestAccessToken({prompt:''});
+    } else {
+      showSyncIntro();
+    }
+  }
+}
+
+function showSyncIntro(){
+  const area=document.getElementById('sync-intro-area');
+  area.innerHTML=`<div class="sync-intro">
+    <strong>Synchronizacja z Google Drive nie jest jeszcze włączona.</strong><br>
+    Na razie pracujesz na kopii lokalnej (ta przeglądarka). Kliknij „połącz z Drive”, aby drzewo zapisywało się na Twoim Dysku i było dostępne z każdego urządzenia.
+    <br><button class="hbtn" style="background:#1a1a18;color:#fff;border-color:#1a1a18" onclick="handleAuthClick()"><i class="ti ti-brand-google-drive"></i> połącz z Drive</button>
+  </div>`;
+}
+
+function handleAuthClick(){
+  tokenClient.callback=onTokenResponse;
+  if(gapi.client.getToken()===null){
+    tokenClient.requestAccessToken({prompt:'consent'});
+  } else {
+    tokenClient.requestAccessToken({prompt:''});
+  }
+}
+
+async function onTokenResponse(resp){
+  if(resp.error!==undefined){
+    setSync('błąd logowania','err');
+    showSyncIntro();
+    return;
+  }
+  signedIn=true;
+  localStorage.setItem('ptree_drive_seen','1');
+  document.getElementById('sync-intro-area').innerHTML='';
+  document.getElementById('btn-auth').style.visibility='hidden';
+  document.getElementById('btn-signout').style.visibility='visible';
+  setSync('szukam pliku…','busy');
+  await findOrCreateFile();
+  await loadFromDrive();
+}
+
+function handleSignoutClick(){
+  const token=gapi.client.getToken();
+  if(token!==null){
+    google.accounts.oauth2.revoke(token.access_token);
+    gapi.client.setToken('');
+  }
+  signedIn=false;
+  driveFileId=null;
+  localStorage.removeItem('ptree_drive_seen');
+  document.getElementById('btn-auth').style.visibility='visible';
+  document.getElementById('btn-signout').style.visibility='hidden';
+  setSync('rozłączono','');
+  showSyncIntro();
+}
+
+// znajdź istniejący plik danych albo utwórz nowy
+async function findOrCreateFile(){
+  try{
+    const res=await gapi.client.drive.files.list({
+      q:`name='${DRIVE_FILENAME}' and trashed=false`,
+      spaces:'drive',
+      fields:'files(id,name,modifiedTime)'
+    });
+    const files=res.result.files;
+    if(files&&files.length>0){
+      driveFileId=files[0].id;
+    } else {
+      // utwórz pusty plik
+      const meta={name:DRIVE_FILENAME,mimeType:'application/json'};
+      const created=await gapi.client.drive.files.create({
+        resource:meta,
+        fields:'id'
+      });
+      driveFileId=created.result.id;
+      // zapisz do niego bieżący stan lokalny jako start
+      await saveToDrive();
+    }
+  }catch(err){
+    setSync('błąd Drive','err');
+    console.error(err);
+  }
+}
+
+// wczytaj dane z Drive i podmień stan lokalny
+async function loadFromDrive(){
+  if(!driveFileId) return;
+  try{
+    setSync('wczytuję…','busy');
+    const res=await gapi.client.drive.files.get({fileId:driveFileId,alt:'media'});
+    let payload;
+    try{payload=JSON.parse(res.body);}catch(e){payload=null;}
+    if(payload&&payload.appData&&payload.appData.sections){
+      appData=payload.appData;
+      ST=payload.ST||{};
+      EX=payload.EX||{};
+      OP=payload.OP||{};
+      ARCH=payload.ARCH||{};
+      saveLocal();
+      render();
+    }
+    setSync('zsynchronizowano ✓','ok');
+  }catch(err){
+    setSync('błąd wczytywania','err');
+    console.error(err);
+  }
+}
+
+function scheduleDriveSave(){
+  if(!signedIn||!driveFileId) return;
+  setSync('zapisuję…','busy');
+  clearTimeout(saveTimer);
+  saveTimer=setTimeout(saveToDrive,1200); // debounce: zapis 1.2s po ostatniej zmianie
+}
+
+async function saveToDrive(){
+  if(!signedIn||!driveFileId) return;
+  const payload={appData,ST,EX,OP,ARCH,savedAt:new Date().toISOString()};
+  const body=JSON.stringify(payload,null,2);
+  try{
+    // multipart update: metadata + treść
+    const boundary='-------ptree'+Date.now();
+    const delim="\r\n--"+boundary+"\r\n";
+    const closeDelim="\r\n--"+boundary+"--";
+    const meta={mimeType:'application/json'};
+    const multipartBody=
+      delim+'Content-Type: application/json; charset=UTF-8\r\n\r\n'+JSON.stringify(meta)+
+      delim+'Content-Type: application/json\r\n\r\n'+body+
+      closeDelim;
+    await gapi.client.request({
+      path:'/upload/drive/v3/files/'+driveFileId,
+      method:'PATCH',
+      params:{uploadType:'multipart'},
+      headers:{'Content-Type':'multipart/related; boundary="'+boundary+'"'},
+      body:multipartBody
+    });
+    setSync('zapisano ✓','ok');
+  }catch(err){
+    setSync('błąd zapisu','err');
+    console.error(err);
+  }
+}
+
+// ── helpers ────────────────────────────────────────────────────────────────
+function getSt(id,def){return ST[id]!==undefined?ST[id]:(def||"todo");}
+function getEx(id){return EX[id]!==false;}
+function getOp(id,def){return OP[id]!==undefined?OP[id]:def;}
+function genId(){return 'n'+Date.now().toString(36)+Math.random().toString(36).slice(2,5);}
+
+function cycleSt(id,cur){ST[id]=STATUSES[(STATUSES.indexOf(cur)+1)%STATUSES.length];saveState();render();}
+function toggleEx(id){EX[id]=!getEx(id);saveState();render();}
+function toggleOp(id){OP[id]=!getOp(id,true);saveState();render();}
+function toggleFocus(){focusMode=!focusMode;render();}
+function toggleArch(){showArch=!showArch;render();}
+function archiveNode(id){ARCH[id]=true;saveState();render();}
+function unarchiveNode(id){delete ARCH[id];saveState();render();}
+
+// ── tree manipulation ──────────────────────────────────────────────────────
+function findNode(nodes,id){
+  for(let i=0;i<nodes.length;i++){
+    if(nodes[i].id===id) return {node:nodes[i],parentArr:nodes,index:i};
+    if(nodes[i].ch){
+      const r=findNode(nodes[i].ch,id);
+      if(r) return r;
+    }
+  }
+  return null;
+}
+function findNodeGlobal(id){
+  for(const s of appData.sections){
+    const r=findNode(s.nodes,id);
+    if(r) return r;
+  }
+  return null;
+}
+function deleteNodeFromTree(id){
+  for(const s of appData.sections){
+    if(removeFromArr(s.nodes,id)) return;
+  }
+}
+function removeFromArr(arr,id){
+  for(let i=0;i<arr.length;i++){
+    if(arr[i].id===id){arr.splice(i,1);return true;}
+    if(arr[i].ch&&removeFromArr(arr[i].ch,id)) return true;
+  }
+  return false;
+}
+function insertAsChild(parentId,node){
+  const r=findNodeGlobal(parentId);
+  if(!r) return false;
+  if(!r.node.ch) r.node.ch=[];
+  r.node.ch.push(node);
+  EX[parentId]=true;
+  return true;
+}
+function insertAtSectionStart(sectionId,node){
+  const s=appData.sections.find(x=>x.id===sectionId);
+  if(s){s.nodes.unshift(node);return true;}
+  return false;
+}
+function insertAfterNew(parentId,text){
+  const r=findNodeGlobal(parentId);
+  if(!r) return;
+  const nn={id:genId(),text,status:"draft",ch:[]};
+  r.parentArr.splice(r.index+1,0,nn);
+  saveState();render();
+}
+function insertChildNew(parentId,text){
+  const r=findNodeGlobal(parentId);
+  if(!r) return;
+  if(!r.node.ch) r.node.ch=[];
+  r.node.ch.push({id:genId(),text,status:"draft",ch:[]});
+  EX[parentId]=true;
+  saveState();render();
+}
+function insertSectionNew(sectionId,text){
+  const s=appData.sections.find(x=>x.id===sectionId);
+  if(s) s.nodes.push({id:genId(),text,status:"draft",ch:[]});
+  saveState();render();
+}
+function deleteNodeById(id){
+  if(!confirm('Usunąć ten węzeł (wraz z podgałęziami)?')) return;
+  deleteNodeFromTree(id);
+  saveState();render();
+}
+
+// ── inline edit ───────────────────────────────────────────────────────────
+function startEdit(id){
+  const span=document.getElementById('txt_'+id);
+  if(!span) return;
+  const r=findNodeGlobal(id);
+  if(!r) return;
+  const inp=document.createElement('input');
+  inp.type='text';inp.className='node-edit-input';inp.value=r.node.text;
+  span.replaceWith(inp);inp.focus();inp.select();
+  function commit(){const v=inp.value.trim();if(v) r.node.text=v;saveState();render();}
+  inp.addEventListener('blur',commit);
+  inp.addEventListener('keydown',function(e){
+    if(e.key==='Enter'){inp.blur();}
+    if(e.key==='Escape'){render();}
+  });
+}
+
+// ── move mode ─────────────────────────────────────────────────────────────
+function startMove(id){movingId=id;render();}
+function cancelMove(){movingId=null;render();}
+
+function doMove(type,refId,sectionId){
+  const r=findNodeGlobal(movingId);
+  if(!r){movingId=null;render();return;}
+  const origArr=r.parentArr,origIdx=r.index,origId=movingId;
+  const TEMP_ID='__moving__';
+  const node=JSON.parse(JSON.stringify(r.node));
+  node.id=TEMP_ID;
+  let inserted=false;
+  if(type==='before'){inserted=insertBefore(refId,node);}
+  else if(type==='child'){inserted=insertAsChild(refId,node);}
+  else if(type==='sectionStart'){inserted=insertAtSectionStart(sectionId,node);}
+  if(!inserted){movingId=null;render();return;}
+  let removeIdx=origIdx;
+  if(origArr.findIndex(x=>x.id===TEMP_ID)!==-1){
+    const cloneIdx=origArr.findIndex(x=>x.id===TEMP_ID);
+    if(cloneIdx<=origIdx) removeIdx=origIdx+1;
+  }
+  if(removeIdx>=origArr.length||origArr[removeIdx].id!==origId){
+    removeIdx=origArr.findIndex(x=>x.id===origId);
+  }
+  if(removeIdx!==-1) origArr.splice(removeIdx,1);
+  else deleteNodeFromTree(origId);
+  function restoreId(arr){
+    for(const n of arr){
+      if(n.id===TEMP_ID){n.id=origId;return true;}
+      if(n.ch&&restoreId(n.ch)) return true;
+    }
+    return false;
+  }
+  for(const s of appData.sections) if(restoreId(s.nodes)) break;
+  movingId=null;saveState();render();
+}
+function insertBefore(targetId,node){
+  for(const s of appData.sections){
+    if(insertBeforeInArr(s.nodes,targetId,node)) return true;
+  }
+  return false;
+}
+function insertBeforeInArr(arr,targetId,node){
+  for(let i=0;i<arr.length;i++){
+    if(arr[i].id===targetId){arr.splice(i,0,node);return true;}
+    if(arr[i].ch&&insertBeforeInArr(arr[i].ch,targetId,node)) return true;
+  }
+  return false;
+}
+
+// ── add widget ────────────────────────────────────────────────────────────
+function makeAddWidget(placeholder,onConfirm,marginLeft){
+  const div=document.createElement('div');
+  div.className='add-widget';div.style.marginLeft=marginLeft||'0';
+  const inp=document.createElement('input');
+  inp.type='text';inp.placeholder=placeholder;
+  const ok=document.createElement('button');
+  ok.className='ok-btn';ok.innerHTML='<i class="ti ti-check"></i>';ok.title='Dodaj';
+  const cx=document.createElement('button');
+  cx.className='cancel-btn';cx.innerHTML='<i class="ti ti-x"></i>';cx.title='Anuluj';
+  div.appendChild(inp);div.appendChild(ok);div.appendChild(cx);
+  function doConfirm(){if(inp.value.trim()) onConfirm(inp.value.trim());}
+  ok.addEventListener('click',doConfirm);
+  cx.addEventListener('click',()=>div.remove());
+  inp.addEventListener('keydown',e=>{if(e.key==='Enter')doConfirm();if(e.key==='Escape')div.remove();});
+  return{div,inp};
+}
+function showAddAfter(id){
+  const existing=document.getElementById('addw_'+id);
+  if(existing){existing.querySelector('input').focus();return;}
+  const {div,inp}=makeAddWidget('nowy węzeł obok...',text=>{insertAfterNew(id,text);},'0');
+  div.id='addw_'+id;
+  const row=document.getElementById('noderow_'+id);
+  if(row){row.parentNode.insertBefore(div,row.nextSibling);inp.focus();}
+}
+function showAddChild(id){
+  const existing=document.getElementById('addwc_'+id);
+  if(existing){existing.querySelector('input').focus();return;}
+  const {div,inp}=makeAddWidget('nowa podgałąź...',text=>{insertChildNew(id,text);},'18px');
+  div.id='addwc_'+id;
+  const row=document.getElementById('noderow_'+id);
+  if(row){row.parentNode.insertBefore(div,row.nextSibling);inp.focus();}
+}
+function showAddSection(sid){
+  const existing=document.getElementById('addws_'+sid);
+  if(existing){existing.querySelector('input').focus();return;}
+  const {div,inp}=makeAddWidget('nowy węzeł główny...',text=>{insertSectionNew(sid,text);},'0');
+  div.id='addws_'+sid;
+  const tb=document.getElementById('treebody_'+sid);
+  if(tb){tb.appendChild(div);inp.focus();}
+}
+
+// ── stats ──────────────────────────────────────────────────────────────────
+function countNodes(nodes){
+  let done=0,total=0;
+  function w(arr){if(!arr)return;for(const n of arr){if(ARCH[n.id])continue;total++;if(getSt(n.id,n.status)==='done')done++;w(n.ch);}}
+  w(nodes);return{done,total};
+}
+
+// ── render node ─────────────────────────────────────────────────────────────
+function rNode(n,depth){
+  const status=getSt(n.id,n.status||'draft');
+  const isDone=status==='done';
+  const isArch=!!ARCH[n.id];
+  const kids=n.ch&&n.ch.length>0;
+  const expanded=getEx(n.id);
+  const isMoving=movingId===n.id;
+  const inMoveMode=!!movingId;
+  if(!showArch&&isArch) return '';
+  if(focusMode&&(status==='done'||status==='draft')&&!kids) return '';
+  const depthClass='depth-'+(Math.min(depth,3));
+  let h=`<div class="${depthClass}">`;
+  if(inMoveMode&&!isMoving){
+    h+=`<div class="drop-zone"><div class="drop-line visible" onclick="doMove('before','${n.id}','')">
+      <div class="drop-line-spacer"></div><div class="drop-line-bar"></div><span class="drop-line-label">tu</span></div></div>`;
+  }
+  h+=`<div class="node-row${isMoving?' moving':''}" id="noderow_${n.id}">`;
+  if(kids){
+    h+=`<div class="expand-btn" onclick="event.stopPropagation();toggleEx('${n.id}')"><i class="ti ${expanded?'ti-minus':'ti-plus'}" style="font-size:9px"></i></div>`;
+  } else {
+    h+=`<div class="spacer-exp"></div>`;
+  }
+  h+=`<span class="status-pill ${SPILL[status]}" onclick="cycleSt('${n.id}','${status}')" title="${SLABEL[status]}">`;
+  h+=`<i class="ti ${SICON[status]}" style="font-size:10px"></i>${SLABEL[status]}</span>`;
+  h+=`<span class="node-text${isDone?' done':''}${status==='draft'?' draft':''}" id="txt_${n.id}" ondblclick="startEdit('${n.id}')" title="Podwójny klik = edytuj">${n.text}</span>`;
+  if(n.badge==='outcome') h+=`<span class="node-badge b-outcome">outcome</span>`;
+  if(!inMoveMode){
+    h+=`<div class="node-actions">`;
+    h+=`<button class="act-btn" title="edytuj tekst" onclick="startEdit('${n.id}')"><i class="ti ti-pencil"></i></button>`;
+    h+=`<button class="act-btn" title="przenieś" onclick="startMove('${n.id}')"><i class="ti ti-arrows-move"></i></button>`;
+    h+=`<button class="act-btn" title="dodaj obok" onclick="showAddAfter('${n.id}')"><i class="ti ti-plus"></i></button>`;
+    h+=`<button class="act-btn" title="dodaj podgałąź" onclick="showAddChild('${n.id}')"><i class="ti ti-corner-down-right"></i></button>`;
+    if(isDone||isArch){
+      if(isArch){
+        h+=`<button class="act-btn" title="przywróć" onclick="unarchiveNode('${n.id}')"><i class="ti ti-arrow-back-up"></i></button>`;
+      } else {
+        h+=`<button class="act-btn" title="archiwizuj" onclick="archiveNode('${n.id}')"><i class="ti ti-archive"></i></button>`;
+      }
+    }
+    h+=`<button class="act-btn" title="usuń" onclick="deleteNodeById('${n.id}')"><i class="ti ti-trash"></i></button>`;
+    h+=`</div>`;
+  } else if(!isMoving){
+    h+=`<div style="flex-shrink:0;margin-top:2px">`;
+    h+=`<span class="drop-into" onclick="doMove('child','${n.id}','')"><i class="ti ti-corner-down-right" style="font-size:10px"></i>podgałąź</span>`;
+    h+=`</div>`;
+  }
+  h+=`</div>`;
+  if(kids&&expanded){
+    h+=`<div>`;
+    for(const c of n.ch) h+=rNode(c,depth+1);
+    h+=`</div>`;
+  }
+  h+=`</div>`;
+  return h;
+}
+
+// ── new section ───────────────────────────────────────────────────────────
+const SECTION_COLORS=['#378ADD','#1D9E75','#D85A30','#7F77DD','#C0392B','#E67E22','#16A085','#8E44AD','#2C3E50','#7F8C8D'];
+const SECTION_ICONS=['ti-bolt','ti-brain','ti-flame','ti-user','ti-building','ti-briefcase','ti-heart','ti-star','ti-home','ti-plant','ti-car','ti-globe','ti-chart-bar','ti-coin'];
+let newSecColor=SECTION_COLORS[0];
+let newSecIcon=SECTION_ICONS[0];
+
+function showNewSectionForm(){
+  const area=document.getElementById('new-section-area');
+  if(document.getElementById('new-sec-form')){area.innerHTML='';return;}
+  let h=`<div class="new-section-form" id="new-sec-form">`;
+  h+=`<h4>Nowy blok</h4>`;
+  h+=`<div class="nsf-row"><label>Nazwa</label><input class="nsf-inp" id="nsf-title" placeholder="np. Nowy projekt" type="text"></div>`;
+  h+=`<div class="nsf-row"><label>Opis</label><input class="nsf-inp" id="nsf-sub" placeholder="np. Klient X — retainer" type="text"></div>`;
+  h+=`<div class="nsf-row"><label>Kolor</label><div class="nsf-colors" id="nsf-colors">`;
+  for(const c of SECTION_COLORS){
+    h+=`<div class="nsf-color${c===newSecColor?' selected':''}" style="background:${c}" onclick="selectSecColor('${c}')" title="${c}"></div>`;
+  }
+  h+=`</div></div>`;
+  h+=`<div class="nsf-row" style="align-items:flex-start"><label style="padding-top:4px">Ikona</label><div class="nsf-icons" id="nsf-icons">`;
+  for(const ic of SECTION_ICONS){
+    h+=`<div class="nsf-icon${ic===newSecIcon?' selected':''}" onclick="selectSecIcon('${ic}')" title="${ic}"><i class="ti ${ic}"></i></div>`;
+  }
+  h+=`</div></div>`;
+  h+=`<div class="nsf-actions">`;
+  h+=`<button class="hbtn" style="background:#1a1a18;color:#fff;border-color:#1a1a18" onclick="addNewSection()"><i class="ti ti-plus"></i> Dodaj blok</button>`;
+  h+=`<button class="hbtn" onclick="document.getElementById('new-section-area').innerHTML=''">Anuluj</button>`;
+  h+=`</div></div>`;
+  area.innerHTML=h;
+  document.getElementById('nsf-title').focus();
+}
+function selectSecColor(c){
+  newSecColor=c;
+  document.querySelectorAll('.nsf-color').forEach(el=>{
+    el.classList.toggle('selected',el.style.background===c||el.style.backgroundColor===c);
+  });
+}
+function selectSecIcon(ic){
+  newSecIcon=ic;
+  document.querySelectorAll('.nsf-icon').forEach(el=>{
+    el.classList.toggle('selected',el.getAttribute('onclick')===`selectSecIcon('${ic}')`);
+  });
+}
+function addNewSection(){
+  const title=document.getElementById('nsf-title').value.trim();
+  const sub=document.getElementById('nsf-sub').value.trim();
+  if(!title){document.getElementById('nsf-title').focus();return;}
+  const newSec={id:'sec_'+genId(),icon:newSecIcon,title:title,sub:sub||'',color:newSecColor,open:true,nodes:[]};
+  appData.sections.push(newSec);
+  OP[newSec.id]=true;
+  document.getElementById('new-section-area').innerHTML='';
+  saveState();render();
+}
+
+// edycja istniejącego bloku — ten sam formularz co przy tworzeniu, wypełniony bieżącymi wartościami
+let editSecColor=null, editSecIcon=null, editingSecId=null;
+function showEditSectionForm(sid){
+  const s=appData.sections.find(x=>x.id===sid);
+  if(!s) return;
+  editingSecId=sid;
+  editSecColor=s.color;
+  editSecIcon=s.icon;
+  const area=document.getElementById('new-section-area');
+  let h=`<div class="new-section-form" id="edit-sec-form">`;
+  h+=`<h4>Edytuj blok</h4>`;
+  h+=`<div class="nsf-row"><label>Nazwa</label><input class="nsf-inp" id="esf-title" type="text" value="${(s.title||'').replace(/"/g,'&quot;')}"></div>`;
+  h+=`<div class="nsf-row"><label>Opis</label><input class="nsf-inp" id="esf-sub" type="text" value="${(s.sub||'').replace(/"/g,'&quot;')}"></div>`;
+  h+=`<div class="nsf-row"><label>Kolor</label><div class="nsf-colors" id="esf-colors">`;
+  for(const c of SECTION_COLORS){
+    h+=`<div class="nsf-color${c===editSecColor?' selected':''}" style="background:${c}" onclick="selectEditColor('${c}')" title="${c}"></div>`;
+  }
+  h+=`</div></div>`;
+  h+=`<div class="nsf-row" style="align-items:flex-start"><label style="padding-top:4px">Ikona</label><div class="nsf-icons" id="esf-icons">`;
+  for(const ic of SECTION_ICONS){
+    h+=`<div class="nsf-icon${ic===editSecIcon?' selected':''}" onclick="selectEditIcon('${ic}')" title="${ic}"><i class="ti ${ic}"></i></div>`;
+  }
+  h+=`</div></div>`;
+  h+=`<div class="nsf-actions">`;
+  h+=`<button class="hbtn" style="background:#1a1a18;color:#fff;border-color:#1a1a18" onclick="saveEditSection()"><i class="ti ti-check"></i> Zapisz zmiany</button>`;
+  h+=`<button class="hbtn" onclick="document.getElementById('new-section-area').innerHTML='';render()">Anuluj</button>`;
+  h+=`<button class="hbtn" style="margin-left:auto;color:#a04010;border-color:#f5c4a0" onclick="deleteSection('${sid}')"><i class="ti ti-trash"></i> Usuń blok</button>`;
+  h+=`</div></div>`;
+  area.innerHTML=h;
+  // schowaj przycisk „nowy blok” gdy edytujemy
+  document.getElementById('esf-title').focus();
+}
+function selectEditColor(c){
+  editSecColor=c;
+  document.querySelectorAll('#esf-colors .nsf-color').forEach(el=>{
+    el.classList.toggle('selected',el.style.background===c||el.style.backgroundColor===c);
+  });
+}
+function selectEditIcon(ic){
+  editSecIcon=ic;
+  document.querySelectorAll('#esf-icons .nsf-icon').forEach(el=>{
+    el.classList.toggle('selected',el.getAttribute('onclick')===`selectEditIcon('${ic}')`);
+  });
+}
+function saveEditSection(){
+  const s=appData.sections.find(x=>x.id===editingSecId);
+  if(!s) return;
+  const title=document.getElementById('esf-title').value.trim();
+  if(!title){document.getElementById('esf-title').focus();return;}
+  s.title=title;
+  s.sub=document.getElementById('esf-sub').value.trim();
+  s.color=editSecColor;
+  s.icon=editSecIcon;
+  document.getElementById('new-section-area').innerHTML='';
+  editingSecId=null;
+  saveState();render();
+}
+function deleteSection(sid){
+  const s=appData.sections.find(x=>x.id===sid);
+  if(!s) return;
+  const{total}=countNodes(s.nodes);
+  const msg=total>0
+    ? `Usunąć blok „${s.title}” wraz z ${total} węzłami? Tej operacji nie można cofnąć.`
+    : `Usunąć pusty blok „${s.title}”?`;
+  if(!confirm(msg)) return;
+  appData.sections=appData.sections.filter(x=>x.id!==sid);
+  document.getElementById('new-section-area').innerHTML='';
+  editingSecId=null;
+  saveState();render();
+}
+
+// ── render ─────────────────────────────────────────────────────────────────
+function render(){
+  document.getElementById('btn-focus').className='hbtn'+(focusMode?' active':'');
+  document.getElementById('btn-arch').className='hbtn'+(showArch?' active':'');
+  let h='';
+  for(const s of appData.sections){
+    const isOpen=getOp(s.id,s.open);
+    const{done,total}=countNodes(s.nodes);
+    const pct=total>0?Math.round(done/total*100):0;
+    h+=`<div class="tree-section">`;
+    h+=`<div class="section-header${isOpen?' open':''}" onclick="toggleOp('${s.id}')">`;
+    h+=`<i class="ti ${s.icon}" style="color:${s.color};font-size:15px"></i>`;
+    h+=`<div style="flex:1;min-width:0">`;
+    h+=`<div class="section-title">${s.title} <span style="font-size:11px;color:#aaa;font-weight:400">${s.sub}</span></div>`;
+    h+=`<div class="progress-bar"><div class="progress-fill" style="width:${pct}%;background:${s.color}"></div></div>`;
+    h+=`</div>`;
+    h+=`<span class="section-sub">${done}/${total}</span>`;
+    h+=`<button class="act-btn sec-edit-btn" title="edytuj blok" onclick="event.stopPropagation();showEditSectionForm('${s.id}')"><i class="ti ti-pencil"></i></button>`;
+    h+=`<i class="ti ti-chevron-down chevron${isOpen?' open':''}"></i>`;
+    h+=`</div>`;
+    if(isOpen){
+      if(movingId){
+        h+=`<div style="padding:0 .6rem">`;
+        h+=`<div class="drop-line visible" style="margin:3px 0" onclick="doMove('sectionStart','','${s.id}')">`;
+        h+=`<div class="drop-line-spacer"></div><div class="drop-line-bar"></div><span class="drop-line-label">tu</span></div></div>`;
+      }
+      h+=`<div class="tree-body" id="treebody_${s.id}">`;
+      for(const n of s.nodes) h+=rNode(n,0);
+      if(!movingId){
+        h+=`<button class="add-trigger" onclick="showAddSection('${s.id}')"><i class="ti ti-plus" style="font-size:11px"></i>dodaj węzeł</button>`;
+      }
+      h+=`</div>`;
+    }
+    h+=`</div>`;
+  }
+  document.getElementById('app').innerHTML=h;
+  const nsa=document.getElementById('new-section-area');
+  if(nsa&&!document.getElementById('new-sec-form')&&!document.getElementById('edit-sec-form')){
+    nsa.innerHTML=`<button class="new-section-btn" onclick="showNewSectionForm()"><i class="ti ti-layout-grid-add" style="font-size:13px"></i>nowy blok</button>`;
+  }
+  let banner=document.getElementById('move-banner');
+  if(movingId){
+    const r=findNodeGlobal(movingId);
+    const label=r?r.node.text:'...';
+    if(!banner){
+      banner=document.createElement('div');banner.id='move-banner';banner.className='move-banner';
+      document.body.appendChild(banner);
+    }
+    banner.innerHTML=`<span class="move-banner-text">Przenosisz: <strong>${label.length>40?label.slice(0,40)+'…':label}</strong><br><span style="font-size:11px;color:#aaa">Kliknij linię ↓ lub „podgałąź” żeby upuścić</span></span>
+    <button class="mbtn cancel" onclick="cancelMove()"><i class="ti ti-x"></i> Anuluj</button>`;
+  } else {
+    if(banner) banner.remove();
+  }
+}
+
+// ── start ───────────────────────────────────────────────────────────────────
+loadLocal();
+render();
+setSync('tryb lokalny','');
+</script>
+<script async defer src="https://apis.google.com/js/api.js" onload="gapiLoaded()"></script>
+<script async defer src="https://accounts.google.com/gsi/client" onload="gisLoaded()"></script>
+</body>
+</html>
