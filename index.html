@@ -29,6 +29,10 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;backgrou
 .progress-fill{height:100%;border-radius:2px;transition:width .3s}
 .sec-edit-btn{opacity:.45;flex-shrink:0}
 .sec-edit-btn:hover{opacity:1}
+.sec-move{display:flex;align-items:center;gap:0;flex-shrink:0}
+.sec-move-btn{opacity:.4;width:20px}
+.sec-move-btn:hover{opacity:1}
+.sec-move-spacer{width:20px;display:inline-block;flex-shrink:0}
 .chevron{font-size:13px;color:#bbb;transition:transform .2s;flex-shrink:0}
 .chevron.open{transform:rotate(180deg)}
 .tree-body{padding:.35rem .6rem .6rem}
@@ -765,12 +769,24 @@ function deleteSection(sid){
   saveState();render();
 }
 
-// ── render ─────────────────────────────────────────────────────────────────
+// przesuwanie całego bloku w kolejności sekcji; dir=-1 w górę, dir=1 w dół
+function moveSection(sid,dir){
+  const i=appData.sections.findIndex(x=>x.id===sid);
+  if(i===-1) return;
+  const j=i+dir;
+  if(j<0||j>=appData.sections.length) return;
+  const arr=appData.sections;
+  [arr[i],arr[j]]=[arr[j],arr[i]];
+  saveState();render();
+}
+
 function render(){
   document.getElementById('btn-focus').className='hbtn'+(focusMode?' active':'');
   document.getElementById('btn-arch').className='hbtn'+(showArch?' active':'');
   let h='';
-  for(const s of appData.sections){
+  for(let si=0;si<appData.sections.length;si++){
+    const s=appData.sections[si];
+    const isFirst=si===0, isLast=si===appData.sections.length-1;
     const isOpen=getOp(s.id,s.open);
     const{done,total}=countNodes(s.nodes);
     const pct=total>0?Math.round(done/total*100):0;
@@ -782,6 +798,12 @@ function render(){
     h+=`<div class="progress-bar"><div class="progress-fill" style="width:${pct}%;background:${s.color}"></div></div>`;
     h+=`</div>`;
     h+=`<span class="section-sub">${done}/${total}</span>`;
+    h+=`<div class="sec-move" onclick="event.stopPropagation()">`;
+    if(!isFirst) h+=`<button class="act-btn sec-move-btn" title="w górę" onclick="event.stopPropagation();moveSection('${s.id}',-1)"><i class="ti ti-chevron-up"></i></button>`;
+    else h+=`<span class="sec-move-spacer"></span>`;
+    if(!isLast) h+=`<button class="act-btn sec-move-btn" title="w dół" onclick="event.stopPropagation();moveSection('${s.id}',1)"><i class="ti ti-chevron-down"></i></button>`;
+    else h+=`<span class="sec-move-spacer"></span>`;
+    h+=`</div>`;
     h+=`<button class="act-btn sec-edit-btn" title="edytuj blok" onclick="event.stopPropagation();showEditSectionForm('${s.id}')"><i class="ti ti-pencil"></i></button>`;
     h+=`<i class="ti ti-chevron-down chevron${isOpen?' open':''}"></i>`;
     h+=`</div>`;
