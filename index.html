@@ -589,7 +589,7 @@ function countNodes(nodes){
 }
 
 // ── render node ─────────────────────────────────────────────────────────────
-function rNode(n,depth){
+function rNode(n,depth,isFirst){
   const status=getSt(n.id,n.status||'draft');
   const isDone=status==='done';
   const isArch=!!ARCH[n.id];
@@ -601,7 +601,7 @@ function rNode(n,depth){
   if(focusMode&&(status==='done'||status==='draft')&&!kids) return '';
   const depthClass='depth-'+(Math.min(depth,3));
   let h=`<div class="${depthClass}">`;
-  if(inMoveMode&&!isMoving){
+  if(inMoveMode&&!isMoving&&!(isFirst&&depth===0)){
     h+=`<div class="drop-zone"><div class="drop-line visible" onclick="doMove('before','${n.id}','')">
       <div class="drop-line-spacer"></div><div class="drop-line-bar"></div><span class="drop-line-label">tu</span></div></div>`;
   }
@@ -638,7 +638,7 @@ function rNode(n,depth){
   h+=`</div>`;
   if(kids&&expanded){
     h+=`<div>`;
-    for(const c of n.ch) h+=rNode(c,depth+1);
+    for(let ci=0;ci<n.ch.length;ci++) h+=rNode(n.ch[ci],depth+1,ci===0);
     h+=`</div>`;
   }
   h+=`</div>`;
@@ -814,7 +814,7 @@ function render(){
         h+=`<div class="drop-line-spacer"></div><div class="drop-line-bar"></div><span class="drop-line-label">tu</span></div></div>`;
       }
       h+=`<div class="tree-body" id="treebody_${s.id}">`;
-      for(const n of s.nodes) h+=rNode(n,0);
+      for(let ni=0;ni<s.nodes.length;ni++) h+=rNode(s.nodes[ni],0,ni===0);
       if(!movingId){
         h+=`<button class="add-trigger" onclick="showAddSection('${s.id}')"><i class="ti ti-plus" style="font-size:11px"></i>dodaj węzeł</button>`;
       }
